@@ -30,6 +30,14 @@
   .muted { color: var(--gris); font-size: 14px; } .ok { color: var(--ok); font-weight: 600; }
   .case-a-cocher { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; font-size: 15px; color: var(--encre); }
   .case-a-cocher input { width: 22px; height: 22px; flex: none; margin-top: 2px; }
+  /* 16 déc. 2026 : le courtier et la déclaration du vendeur, mis en évidence (un client sur trois passait par-dessus) */
+  .encadre { border: 1px solid #f0d9a8; background: #fff8ea; border-radius: 12px; padding: 12px 14px; margin: 8px 0 4px; font-size: 14.5px; color: var(--encre); }
+  .encadre b { display: block; margin-bottom: 2px; }
+  .opts { display: grid; gap: 8px; margin-top: 6px; }
+  label.opt { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 11px 12px; border: 1.5px solid #cfd6dd; border-radius: 10px; font-size: 15px; color: var(--encre); cursor: pointer; background: #fff; }
+  label.opt input { width: 20px; height: 20px; flex: none; margin-top: 1px; accent-color: var(--a); }
+  label.opt:has(input:checked) { border-color: var(--a); background: #f2f7fb; }
+  .question { font-size: 15px; font-weight: 600; color: var(--encre); margin: 14px 0 0; }
   /* lecture et signature */
   #lecteur { position: fixed; inset: 0; background: #e9ecef; overflow-y: auto; z-index: 10; display: none; }
   #lecteur .entete { position: sticky; top: 0; background: #fff; border-bottom: 1px solid var(--trait); padding: 10px 14px; display: flex; gap: 10px; align-items: center; z-index: 3; }
@@ -122,7 +130,18 @@ const EN = {
   'Unifamiliale': 'Single-family', 'Duplex': 'Duplex', 'Triplex': 'Triplex', 'Multilogement': 'Multi-unit',
   'Condominium (copropriété)': 'Condominium', 'Chalet': 'Cottage', 'Autre': 'Other',
   'L\'immeuble est': 'The property is', 'Occupé': 'Occupied', 'Vacant': 'Vacant',
-  'Code de boîte à clé (si vacant)': 'Lockbox code (if vacant)', 'Votre courtier (facultatif)': 'Your real estate broker (optional)',
+  'Code de boîte à clé (si vacant)': 'Lockbox code (if vacant)', 'Votre courtier immobilier': 'Your real estate broker',
+  'La déclaration du vendeur est importante': 'The seller\'s declaration matters',
+  'Elle dit ce que le vendeur sait de la maison : infiltrations, travaux, problèmes connus. Votre inspecteur la lit avant l\'inspection pour mieux cibler ses vérifications.':
+    'It tells what the seller knows about the house: leaks, renovations, known problems. Your inspector reads it before the inspection to focus the checks.',
+  'Avez-vous un courtier immobilier ? *': 'Do you have a real estate broker? *', 'Oui': 'Yes', 'Non, j\'achète sans courtier': 'No, I\'m buying without a broker',
+  'Nom du courtier *': 'Broker\'s name *', 'Courriel du courtier *': 'Broker\'s email *',
+  'Votre inspecteur peut-il lui demander la déclaration du vendeur ? *': 'May your inspector ask your broker for the seller\'s declaration? *',
+  'Oui, j\'autorise mon inspecteur à demander à mon courtier les documents utiles à l\'inspection (déclaration du vendeur, fiche descriptive).':
+    'Yes, I authorize my inspector to ask my broker for the documents useful to the inspection (seller\'s declaration, listing sheet).',
+  'Non, je les déposerai moi-même dans mon portail.': 'No, I will upload them myself in my portal.',
+  'Dès que vous avez la déclaration du vendeur, déposez-la dans votre portail (étape « Documents à nous transmettre »).':
+    'As soon as you have the seller\'s declaration, upload it in your portal (step "Documents to send us").',
   'Téléphone ou courriel': 'Phone or email', 'Agence': 'Agency', 'Téléphone': 'Phone',
   'J\'autorise mon inspecteur à demander à mon courtier les documents utiles à l\'inspection (déclaration du vendeur, fiche descriptive).':
     'I authorize my inspector to ask my broker for the documents useful to the inspection (seller\'s declaration, listing sheet).',
@@ -285,6 +304,10 @@ function dessiner() {
 function ouvrirFiche() {
   const c = P.client || {}, d = P.dossier || {}, f = P.fiche_recue || {};
   const v = (k, def = '') => esc(f[k] ?? def);
+  // 16 déc. 2026 : courtier déjà au dossier (réservé par lui, ou noté par l'inspecteur) : prérempli
+  const pc = P.courtier || {};
+  const aCourtier = f.a_courtier || (f.courtier_nom || f.courtier_courriel || f.courtier_contact || pc.nom || pc.courriel ? 'oui' : '');
+  const choix = f.courtier_choix || (f.courtier_autorise ? 'autorise' : '');
   const z = $('#z-fiche');
   z.innerHTML = `<form id="fiche" onsubmit="envoyerFiche(event)">
     <h3>${t("Vous")}</h3>
@@ -304,11 +327,22 @@ function ouvrirFiche() {
       <div><label>${t("Année de construction (si connue)")}</label><input name="annee" value="${v('annee')}"></div></div>
     <div class="deux"><div><label>${t("L'immeuble est")}</label><select name="occupation">${['Occupé', 'Vacant'].map((x) => `<option value="${x}" ${f.occupation === x ? 'selected' : ''}>${t(x)}</option>`).join('')}</select></div>
       <div><label>${t("Code de boîte à clé (si vacant)")}</label><input name="boite_cle" value="${v('boite_cle')}"></div></div>
-    <h3>${t("Votre courtier (facultatif)")}</h3>
-    <div class="deux"><div><label>${t("Nom")}</label><input name="courtier_nom" value="${v('courtier_nom')}"></div><div><label>${t("Agence")}</label><input name="courtier_agence" value="${v('courtier_agence')}"></div></div>
-    <div class="deux"><div><label>${t("Téléphone")}</label><input name="courtier_tel" type="tel" value="${v('courtier_tel', /@/.test(f.courtier_contact || '') ? '' : (f.courtier_contact || ''))}"></div>
-      <div><label>${t("Courriel")}</label><input name="courtier_courriel" type="email" value="${v('courtier_courriel', /@/.test(f.courtier_contact || '') ? f.courtier_contact : '')}"></div></div>
-    <label class="case-a-cocher"><input type="checkbox" name="courtier_autorise" ${f.courtier_autorise ? 'checked' : ''}> ${t("J'autorise mon inspecteur à demander à mon courtier les documents utiles à l'inspection (déclaration du vendeur, fiche descriptive).")}</label>
+    <h3>${t("Votre courtier immobilier")}</h3>
+    <div class="encadre"><b>📄 ${t("La déclaration du vendeur est importante")}</b>${t("Elle dit ce que le vendeur sait de la maison : infiltrations, travaux, problèmes connus. Votre inspecteur la lit avant l'inspection pour mieux cibler ses vérifications.")}</div>
+    <div class="question">${t("Avez-vous un courtier immobilier ? *")}</div>
+    <div class="opts">
+      <label class="opt"><input type="radio" name="a_courtier" value="oui" required ${aCourtier === 'oui' ? 'checked' : ''}> ${t("Oui")}</label>
+      <label class="opt"><input type="radio" name="a_courtier" value="non" ${aCourtier === 'non' ? 'checked' : ''}> ${t("Non, j'achète sans courtier")}</label></div>
+    <div id="bloc-courtier">
+      <div class="deux"><div><label>${t("Nom du courtier *")}</label><input name="courtier_nom" value="${v('courtier_nom', pc.nom || '')}"></div><div><label>${t("Agence")}</label><input name="courtier_agence" value="${v('courtier_agence', pc.agence || '')}"></div></div>
+      <div class="deux"><div><label>${t("Téléphone")}</label><input name="courtier_tel" type="tel" value="${v('courtier_tel', /@/.test(f.courtier_contact || '') ? '' : (f.courtier_contact || pc.telephone || ''))}"></div>
+        <div><label>${t("Courriel du courtier *")}</label><input name="courtier_courriel" type="email" value="${v('courtier_courriel', /@/.test(f.courtier_contact || '') ? f.courtier_contact : (pc.courriel || ''))}"></div></div>
+      <div class="question">${t("Votre inspecteur peut-il lui demander la déclaration du vendeur ? *")}</div>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="courtier_choix" value="autorise" ${choix === 'autorise' ? 'checked' : ''}> ${t("Oui, j'autorise mon inspecteur à demander à mon courtier les documents utiles à l'inspection (déclaration du vendeur, fiche descriptive).")}</label>
+        <label class="opt"><input type="radio" name="courtier_choix" value="moi_meme" ${choix === 'moi_meme' ? 'checked' : ''}> ${t("Non, je les déposerai moi-même dans mon portail.")}</label></div>
+    </div>
+    <div id="note-courtier" class="muted" style="margin-top:8px" hidden>${t("Dès que vous avez la déclaration du vendeur, déposez-la dans votre portail (étape « Documents à nous transmettre »).")}</div>
     <h3>${t("Comment nous avez-vous trouvés ?")}</h3>
     <div class="deux"><div><select name="provenance" required><option value="">${t("Choisir…")}</option>${['Mon courtier immobilier', 'Recherche Google', 'Ami ou famille', 'Déjà client', 'Facebook ou réseaux sociaux', 'Autre'].map((x) => `<option value="${x}" ${f.provenance === x ? 'selected' : ''}>${t(x)}</option>`).join('')}</select></div>
       <div><input name="provenance_precision" placeholder="${t('Précisez (facultatif)')}" value="${v('provenance_precision')}"></div></div>
@@ -327,7 +361,22 @@ function ouvrirFiche() {
   });
   brancher('adresse', 'ville', 'cp');
   brancher('adresse_client', 'ville_client', 'cp_client');
+  F.addEventListener('change', (e) => { if (['a_courtier', 'courtier_choix'].includes(e.target.name)) majCourtier(); });
+  majCourtier();
   z.scrollIntoView({ behavior: 'smooth' });
+}
+
+// Le bloc du courtier : visible et obligatoire seulement s'il a un courtier ; la note de dépôt s'il s'en occupe lui-même
+function majCourtier() {
+  const F = $('#fiche'); if (!F) return;
+  const a = (F.querySelector('[name=a_courtier]:checked') || {}).value || '';
+  const c = (F.querySelector('[name=courtier_choix]:checked') || {}).value || '';
+  const bloc = $('#bloc-courtier');
+  bloc.hidden = a !== 'oui';
+  bloc.querySelectorAll('input').forEach((i) => { i.disabled = a !== 'oui'; });
+  F.elements.courtier_nom.required = F.elements.courtier_courriel.required = a === 'oui';
+  F.querySelectorAll('[name=courtier_choix]').forEach((i) => { i.required = a === 'oui'; });
+  $('#note-courtier').hidden = !(a === 'non' || (a === 'oui' && c === 'moi_meme'));
 }
 
 async function envoyerFiche(ev) {
